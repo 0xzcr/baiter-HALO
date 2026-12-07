@@ -17,7 +17,7 @@ The pitch is in README.md. This file holds the constraints and plan. Facts were 
   - Post on X and put the post's address in `finetune.post`.
   - Files over 10 MB are dropped and the total should stay under 100 MB, so link checkpoints instead of committing them.
 - `partner_tracks` to consider: `white-circle` (we use the `whitecircle` reward) and `openrouter` (if the scammer sim runs through OpenRouter).
-- Terms 6.2(b): code that is separable from Halo, or only links to its interfaces, is Apache-2.0. **So this repo holds the environment as a separable package, and we vendor it into the fork's `work` branch at submission time.**
+- Terms 6.2(b): code that is separable from Halo, or only links to its interfaces, is Apache-2.0. Keep our environment in its own module so it stays Apache-2.0.
 - Terms 5.1(f): public sharing is allowed. Private sharing with other teams is not.
 - Terms 4.2: list every model and dataset used, with versions.
 
@@ -36,6 +36,26 @@ The pitch is in README.md. This file holds the constraints and plan. Facts were 
   - `environment` (our grade)
   - `whitecircle` (`environment_id`, `policies:`, needs `WHITECIRCLE_API_KEY`; scores 1 when nothing is flagged). Create policies with `halo run create-whitecircle-policies`.
 - Smoke-test an env with `scripts/environments/inference/eval_env.py --env_type <name>` and `pytest tests/cpu/environments -m cpu`.
+
+## Where the code lives (decided 2026-12-07)
+
+- **All training code goes in `~/code-projects/halo-private` on branch `work`.** The judges rerun from a clean checkout of the fork on the Halo image, and that rerun **installs nothing**: changes to `pyproject.toml` or `uv.lock` are ignored. So the env, data-gen code and configs must live in the fork and use only Halo's deps (`openai` is available for the scammer client). Push often, because the competition app timestamps work about every 30 minutes.
+- This repo (baiter-HALO) is the public home for the pitch, the demo, and the released copy of the environment.
+- Remotes in halo-private: `origin` is the private repo, `public` is the fork we submit from, `halo` is upstream.
+- `halo-private/.env` is a symlink to `baiter-HALO/.env`, so there is one key file. Check it with `scripts/check_keys.sh`.
+
+## Submission rules that shape the design (from `competition/submission.yaml`)
+
+- `finetune.eval_command` is ONE command that scores a model. The judges run it on the base model and on ours, with 3 seeds. **The rerun has no tokens**, so the eval scammer can't need an OpenRouter key. Make the scammer client a configurable OpenAI-compatible `base_url`: OpenRouter for training, and a public open model served locally by vLLM for eval.
+- Also required: `checkpoint`, `recipe`, `command`, `dataset` (the full training set on HF), `dataset_code`, `generated_with` (`"<service>: <model>"`), `eval_data`, `post`. The writeup needs a "Platforms used" section.
+- `trajectories`: submit the Claude Code session logs, after scanning them for secrets with trufflehog. Some tracks judge how we worked with agents.
+
+## Local dev on this Mac (no GPU)
+
+- `halo-private/.venv` (Python 3.12) holds Halo's non-GPU deps and CPU torch. It was installed from `/tmp` with `uv pip install --no-config`, because Halo's uv config pins CUDA wheels.
+- `halo.environments.environment_base` and `registry` import fine. `halo.configs.grpo*` does not: it imports triton, which is Linux only.
+- Baseline for `.venv/bin/python -m pytest tests/cpu/environments -m cpu --continue-on-collection-errors`: 674 pass. The ~190 failures are code sandboxes and notes harnesses we don't use.
+- Test our env with our own CPU tests in that venv. Full configs and training run on the GPU box.
 
 ## Design decisions so far
 

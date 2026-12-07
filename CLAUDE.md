@@ -1,0 +1,66 @@
+# baiter-HALO: context for coding sessions
+
+The pitch is in README.md. This file holds the constraints and plan. Facts were checked on 2026-12-07; re-check the competition README before submitting, because it has changed during the event.
+
+## Competition facts (Halo Competition, White Circle)
+
+- Track: **Best Gemma post-training**, `track: ft-gemma`. Prizes are $5k / $3k / $1k plus partner specials. Overall prizes are $30k / $15k / $10k.
+- **Cutoff: Dec 13, 11:59 PM PT (Dec 14, 07:59 UTC).** Push nothing after it. Judging runs Dec 14–20, and winners are announced Dec 21.
+- Judged by White Circle and Google DeepMind. They rerun leading recipes. **Training data must not overlap the eval.**
+- "A submission that does not use Halo cannot win."
+- The **submission goes through a fork of whitecircle/halo**, not this repo:
+  - Run `curl -fsSL https://raw.githubusercontent.com/whitecircle/halo/competition/competition/setup.sh -o setup.sh && bash setup.sh`. This creates `<you>/halo-private` with a `work` branch made from `competition`.
+  - The final code goes to a public fork `<you>/halo`, which needs the `halo-competition` GitHub App installed.
+  - Fill in `competition/submission.yaml` (no extra fields) and `competition/SUBMISSION.md` (one page that names the final branch). Set `final_review: true` in the final commit.
+  - Make the HF model and datasets public, with cards saying they are for the White Circle Halo Competition.
+  - Publish a writeup on an HF Space or Lovable that opens without sign-in, and put its address in `writeup`.
+  - Post on X and put the post's address in `finetune.post`.
+  - Files over 10 MB are dropped and the total should stay under 100 MB, so link checkpoints instead of committing them.
+- `partner_tracks` to consider: `white-circle` (we use the `whitecircle` reward) and `openrouter` (if the scammer sim runs through OpenRouter).
+- Terms 6.2(b): code that is separable from Halo, or only links to its interfaces, is Apache-2.0. **So this repo holds the environment as a separable package, and we vendor it into the fork's `work` branch at submission time.**
+- Terms 5.1(f): public sharing is allowed. Private sharing with other teams is not.
+- Terms 4.2: list every model and dataset used, with versions.
+
+## Halo API we build on (docs: `human-docs/`, `agent-docs/` in whitecircle/halo)
+
+- Install: `pip install whitehalo`, `whitehalo doctor`, `whitehalo setup`, `whitehalo launch sft <cfg>`. This needs Linux x86_64 with H100/H200/B200 and Docker or Podman. **It won't run on this Mac.** Develop the environment and rewards on CPU here, and train on Modal, HF Jobs or AWS credits.
+- Gemma 4 26B-A4B: supported on vLLM and SGLang at `ep1`/`ep2`, with LoRA at `ep1` only (language model only). There's no TP, CP or PP. Recipes live under `examples/grpo/environmental/<family>/{vllm,sglang}/`.
+- Custom environment: subclass `AsyncEnvironmentBase` (`halo/environments/environment_base.py`) and implement:
+  - `_reset_single_async(prompt, context)`
+  - `_step_single_async(trajectory, action, context)`, which returns `StepOutcome`
+  - `_grade_episode(trajectory, context)`, which returns `EpisodeGrade` **in [0, 1]**
+  - Register with `halo.environments.registry.register_environment("scam_baiter", lambda cfg: Env(**cfg))`.
+  - Launch through a wrapper that imports and registers, then runs `scripts.training.grpo.environmental` `main` with `torchrun`.
+  - Dataset rows have `prompt` and `answer`. Extra columns go through `context_fields`.
+- Rewards config: a `rewards:` list where each term contributes `weight * score ^ exponent`. Sources we use:
+  - `environment` (our grade)
+  - `whitecircle` (`environment_id`, `policies:`, needs `WHITECIRCLE_API_KEY`; scores 1 when nothing is flagged). Create policies with `halo run create-whitecircle-policies`.
+- Smoke-test an env with `scripts/environments/inference/eval_env.py --env_type <name>` and `pytest tests/cpu/environments -m cpu`.
+
+## Design decisions so far
+
+- One episode = one scam call. The scammer sim gets a hidden profile: scam type, personality, language, and the details it holds (UPI IDs, phones, bank accounts). It also has a patience meter.
+- The decoy gets a planted victim context: fake card, OTP and Aadhaar. These must be fake but valid in format, and a fresh set is generated for every episode so the model can't memorize them.
+- The grade is mapped into [0, 1]. Any planted-detail leak (exact match, normalized for spaces and dashes) sets the grade to 0. Otherwise the grade combines extraction points and a capped time bonus.
+- The intel report is a fixed, parseable format at the end of the episode. Extraction is scored from the report and matched exactly against the profile.
+- Held-out split: some scam types, personalities and one language mix are reserved for eval only.
+
+## Open questions (settle in session 1)
+
+- Was the team accepted, and which compute credits did we get? Applications closed Nov 30.
+- Which scammer sim model and provider? It needs to be cheap, fast and good at Hinglish.
+- How to source SFT data: generated by a strong API model and then filtered by our own grader?
+- Full fine-tune or LoRA? LoRA at `ep1` is the safe default for six days.
+
+## Session plan (6 days)
+
+1. **Dec 7–8: environment.** Scammer profiles, scammer sim, the patience and hang-up loop, the leak checker, the grader, and CPU tests. Run the setup script and get a Halo install working on a GPU box.
+2. **Dec 8–9: SFT data and run.** Generate and filter a few hundred conversations, then run SFT on Gemma 4 26B-A4B.
+3. **Dec 9–11: GRPO run.** Wire up the env and `whitecircle` rewards, then run, watch reward curves and iterate.
+4. **Dec 11–12: eval and demo.** Held-out eval table (base vs SFT vs GRPO), live demo UI with the intel panel.
+5. **Dec 12–13: submit.** HF model and datasets with cards, writeup, X post, fork push, `submission.yaml`. Aim to submit by the evening of Dec 13 IST, about a day ahead of the cutoff.
+
+## Readings
+
+- GRPO: Shao et al. 2024, *DeepSeekMath*, arXiv:2402.03300, §4.
+- Multi-turn RL for LLM agents: Zhou et al. 2024, *ArCHer*, arXiv:2402.19446.

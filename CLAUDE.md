@@ -57,6 +57,22 @@ The pitch is in README.md. This file holds the constraints and plan. Facts were 
 - Baseline for `.venv/bin/python -m pytest tests/cpu/environments -m cpu --continue-on-collection-errors`: 674 pass. The ~190 failures are code sandboxes and notes harnesses we don't use.
 - Test our env with our own CPU tests in that venv. Full configs and training run on the GPU box.
 
+## Platforms (credits we have, 2026-12-07)
+
+| Platform | Use | `partner_tracks` |
+|---|---|---|
+| NVIDIA Brev | Main GPU box: a Linux VM where `whitehalo` + Docker + the vLLM server run as documented, for SFT and GRPO | not a partner |
+| Hugging Face | Model and dataset hosting (required). HF Jobs as backup compute; they have a documented env-GRPO setup | not in the list |
+| OpenRouter | Scammer simulator during training, and SFT data generation | `openrouter` |
+| White Circle | `whitecircle` leak-penalty reward | `white-circle` |
+| Firecrawl | Scrape real Indian scam advisories and reports to ground the scammer profiles | `firecrawl` |
+| Lovable | Writeup page (an allowed host) and the live demo UI with the intel panel | `lovable` |
+| Baseten | Serve the trained model behind the demo | `baseten` |
+| Modal, Mistral | Backup only. No Modal recipe for env GRPO | — |
+| Tavily, Linkup | Not used | — |
+
+Each platform listed in `partner_tracks` must have a real job and appear in the writeup's "Platforms used" section.
+
 ## Design decisions so far
 
 - One episode = one scam call. The scammer sim gets a hidden profile: scam type, personality, language, and the details it holds (UPI IDs, phones, bank accounts). It also has a patience meter.

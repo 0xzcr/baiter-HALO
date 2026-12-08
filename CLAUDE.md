@@ -99,6 +99,15 @@ Held-out eval split: at least one scam type, one scammer personality and one lan
 
 Mac caveat: Halo's own test example imports `halo.configs.grpo_environmental`, which needs triton (Linux only). Our CPU tests build `ScamBaiterEnv(...)` directly instead.
 
+## Progress (2026-12-09)
+
+- Competition setup done: acknowledgment recorded (`@0xzcr`, solo), `track: ft-gemma`, `extra.model: google/gemma-4-26B-A4B-it`. `work` merged the `competition` tip and `base_commit` moved to `d1828363` (brings the Gemma 4 chat-template fix, #433). On Brev install whitehalo with `pip install ./packages/whitehalo` from the checkout, not PyPI.
+- Done in halo-private: `baiter/scenarios.py`, `baiter/grading.py`, `tests/cpu/baiter/` (25 tests; run `.venv/bin/python -m pytest tests/cpu/baiter -m cpu`). Lint with `.venv/bin/ruff` (0.9.9, the pinned one).
+- Halo hands the env only the row's **last user turn** and `context["answer"]`; the env owns the system turn. So a row is `prompt` = "[Phone rings ...]" (the decoy speaks first, the scammer sim replies), `answer` = JSON `{profile, victim, secrets}`, plus `split`, `slice`, `scam_type`, `persona`, `language` for `context_fields` and eval slices. `decoy_system_prompt(answer)` builds the system turn.
+- Held out (eval only): scam types `insurance_refund`, `army_marketplace`; persona `sweet_talker`; language `hindi` (Devanagari). Eval rows split evenly into `seen`, `unseen_scam_type`, `unseen_persona`, `unseen_language`; each unseen slice holds out exactly one axis. Train and eval use disjoint seed streams.
+- Next: `baiter/scammer.py` (OpenRouter account still has 0 credits, free models only), then `baiter/env.py`.
+- Public datasets checked 2026-12-08: none has a usable decoy side. Possible scammer few-shot seeds: `ysangam/Indian_Cyber_Scam_PhoneCall_Hinglish_Dataset` (Apache-2.0), ICFD-31k (gated, access requested?). Prior work to cite and differentiate in the writeup: `shubham20005/honeypot-arena-data` + `honeypot-lora` (April 2026, per-turn slot extraction decoy).
+
 ## Open questions
 
 - Scammer model on OpenRouter: benchmark 2 or 3 cheap models on refusal rate (they must role-play a scammer), Hinglish quality and JSON reliability.
